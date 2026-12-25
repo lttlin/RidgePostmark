@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>RidgePostmark</title>
+    <meta
+      name="description"
+      content="Write a place name and draw a mountain postcard from its letters. Pin the view, change one character and compare the ridgelines."
+    />
+    <link rel="icon" href="./mark.svg" />
+    <link rel="stylesheet" href="./style.css" />
+    <script defer src="./core.js"></script>
+    <script defer src="./app.js"></script>
+  </head>
+  <body>
+    <header>
+      <img src="./mark.svg" width="32" height="32" alt="" /><b>RidgePostmark</b
+      ><small
+        ><span data-en>Postcard press</span
+        ><span data-zh>山野明信片</span></small
+      >
+      <button id="lang" type="button" aria-label="English / 中文">中文</button>
+      <a href="https://github.com/lttlin/RidgePostmark">GitHub ↗</a>
+    </header>
+    <main>
+      <section class="intro">
+        <h1>
+          <span data-en>Greetings from…</span><span data-zh>寄自山的那边</span>
+        </h1>
+        <p>
+          <span data-en
+            >The letters set the ridgeline. Change one and see where the sun
+            lands.</span
+          ><span data-zh
+            >每个字都影响山脊的形状。换一个字，看看太阳落在哪儿。</span
+          >
+        </p>
+      </section>
+      <div class="desk">
+        <section class="stage">
+          <canvas width="1800" height="1125" id="art"></canvas>
+        </section>
+        <section class="tools">
+          <label
+            ><span data-en>Place or phrase</span><span data-zh>地名或短句</span
+            ><input id="name" value="North Cascades" maxlength="36" /></label
+          ><label
+            ><span data-en>Light</span><span data-zh>光线</span
+            ><select id="sky">
+              <option value="0">Apricot · 暮色</option>
+              <option value="1">Glacier · 雪青</option>
+              <option value="2">Arctic · 极光</option>
+            </select></label
+          >
+          <label class="dial"
+            ><span data-en>Ridges</span><span data-zh>山峦层数</span
+            ><output id="fogValue">6</output
+            ><input
+              type="range"
+              id="fog"
+              min="3"
+              max="10"
+              step="1"
+              value="6" /></label
+          ><button id="pin">
+            <span data-en>Pin this view</span><span data-zh>留一张对照</span>
+          </button>
+          <div class="compare" hidden>
+            <img id="memory" alt="" /><span id="label"></span>
+          </div>
+          <button class="main" id="save">
+            <span data-en>Save postcard</span><span data-zh>保存明信片</span> ↓
+          </button>
+        </section>
+      </div>
+      <footer>
+        <span id="status" role="status"></span
+        ><span
+          ><span data-en>A print to keep or send · PNG</span
+          ><span data-zh>留一张，或寄给朋友 · PNG</span></span
+        >
+      </footer>
+    </main>
+  </body>
+</html>
