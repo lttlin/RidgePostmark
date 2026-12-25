@@ -12,6 +12,7 @@ const root = new URL('../../', import.meta.url)
 const dir = mkdtempSync(join(fileURLToPath(root), '.ridgepostmark-browser-'))
 const child = spawn(chrome, [
   '--headless=new', '--no-first-run', '--no-default-browser-check',
+  '--use-mock-keychain', '--password-store=basic',
   '--disable-background-networking', '--disable-component-update',
   '--disable-sync', '--disable-extensions', '--disable-default-apps',
   '--host-resolver-rules=MAP * ~NOTFOUND',

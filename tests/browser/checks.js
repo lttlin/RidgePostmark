@@ -1,5 +1,49 @@
 'use strict'
 
+// Keep the external CSS inactive through first paint, even on engines that
+// normally wait for stylesheets before running deferred scripts.
+async function checkLateStyles(check) {
+  const page = document.documentElement.cloneNode(true)
+  page.querySelector('link[rel="stylesheet"]').media = 'not all'
+  const frame = document.createElement('iframe')
+  const loaded = new Promise((resolve) => { frame.onload = resolve })
+  frame.srcdoc = '<!doctype html>' + page.outerHTML
+  document.body.append(frame)
+  try {
+    await loaded
+    const doc = frame.contentDocument
+    const el = (id) => doc.getElementById(id)
+    const style = () => frame.contentWindow.getComputedStyle(el('art'))
+    const preview = () => el('art').toDataURL()
+    const firstStyle = style().webkitFontSmoothing
+    const initial = preview()
+    el('pin').click()
+    const thumbnail = el('memory').src
+    const edit = (id, value) => {
+      el(id).value = value
+      el(id).dispatchEvent(new Event('input'))
+    }
+    edit('sky', '1')
+    edit('name', 'Early edit')
+    const edited = preview()
+
+    doc.querySelector('link[rel="stylesheet"]').media = 'all'
+    await doc.fonts.ready
+    check(style().webkitFontSmoothing === firstStyle, 'canvas font smoothing changed after CSS loaded')
+    check(edited !== initial && preview() === edited, 'late CSS preserved the edited artwork')
+    check(el('name').value === 'Early edit' && el('sky').value === '1', 'late CSS preserved inputs')
+    check(thumbnail && el('memory').src === thumbnail, 'late CSS preserved reference')
+    el('restore').click()
+    check(initial === preview(), 'reference pinned before CSS did not restore exactly')
+    edit('sky', '1')
+    edit('sky', '0')
+    check(initial === preview(), 'first PNG differs after changing the light back')
+    check(initial === document.getElementById('art').toDataURL(), 'late and immediate CSS differ')
+  } finally {
+    frame.remove()
+  }
+}
+
 // Runs after the real application scripts in an isolated local copy of the page.
 async function checkEditor() {
   const el = (id) => document.getElementById(id)
@@ -14,6 +58,7 @@ async function checkEditor() {
   const preview = () => el('art').toDataURL()
   const fields = () => ['name', 'sky', 'fog'].map((id) => el(id).value).join('|')
 
+  await checkLateStyles(check)
   check(el('compare').hidden && el('restore').disabled, 'empty reference')
   function browserLanguage(locale) {
     Object.defineProperty(navigator, 'languages', { value: [locale], configurable: true })

@@ -9,6 +9,10 @@
       content="Write a place name and draw a mountain postcard from its letters. Pin the view, change one character and compare the ridgelines."
     />
     <link rel="icon" href="./mark.svg" />
+    <style>
+      /* WebKit can draw canvas text before style.css has loaded. */
+      html { -webkit-font-smoothing: antialiased; }
+    </style>
     <link rel="stylesheet" href="./style.css" />
     <script defer src="./core.js"></script>
     <script defer src="./locales.js"></script>
