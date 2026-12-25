@@ -8,23 +8,41 @@ Write a name in the mountains. Change a letter and the sun moves.
 
 ## Mail two versions of the same place
 
-1. Enter North Cascades and choose Apricot.
-2. Pin this view. Change the capital C to a lowercase c.
-3. Compare the sun and skyline. Save the version you prefer.
+1. Open `index.html` directly in your browser. Start with **North Cascades**, **Apricot** and **6** ridges.
+2. Choose **Pin this view**. The reference card keeps a thumbnail, the exact text, light, ridge count and seeded composition.
+3. Change the capital C to a lowercase c, try **Arctic** or move the slider. **Swap** puts the reference on the canvas and pins the version you were editing. Swap again to go back.
+4. **Restore** returns to the pinned view and discards the current edits. **Replace** pins the current version over the reference. **Clear** removes just the reference.
 
-## Make a triptych
+Restore, swap and replace become available when the two versions differ. The reference lasts until you reload or close the page. Save a PNG of each version you want to keep.
 
-Keep the text and ridge count fixed. Save one card under each of the three lights.
+Use touch or press Tab to move between controls. Arrow keys adjust the ridge count. Enter or Space activates a focused button.
 
-Each fold in the skyline comes from subdividing one long segment. The letters choose the initial sequence of offsets.
+## Save one postcard or a triptych
 
-### Is this a real map?
+| Button | PNG | Contents |
+| --- | --- | --- |
+| Save single PNG | 1800 × 1125 px | The current postcard |
+| Save triptych PNG | 5400 × 1125 px | Apricot, Glacier and Arctic, from left to right |
 
-The letters seed a drawing algorithm. No coordinates or location information are used. The pin lasts until you leave the page. Save both images to keep them.
+The three panels share the current title, sun, stars and ridgelines. Both exports leave the editor and reference intact. Only the artwork, caption and postmark appear in the file.
+
+## How the landscape works
+
+The letters seed a drawing algorithm. Each fold in the skyline comes from subdividing one long segment. Leading and trailing whitespace is ignored for drawing. A blank title prints as **…**. Long titles shrink, wrap to two lines and end in an ellipsis if needed. The full trimmed title still determines the landscape.
+
+Everything is drawn locally in the browser. No files are uploaded and no map or location data is used.
+
+## Language
+
+**Auto** follows your browser’s preferred languages and responds to changes. Choose English, 简体中文, 繁體中文, 日本語, 한국어 or Español to override it. An explicit Chinese script takes priority. Without a script, Hong Kong, Macao and Taiwan use Traditional Chinese. Unsupported languages fall back to English.
+
+Only the manual language choice is saved in `ridgepostmark.language.v1`. Selecting **Auto** removes it. If storage is blocked, the choice works for this page session. Changing language preserves both versions.
 
 ## Run and test
 
-Open `index.html` directly in a browser. With Node.js 22 or newer, run `npm test` for the core logic and `npm run build` for a static copy in `dist/`. No package installation is needed.
+Double-click `index.html` to run offline. No installation or server is required. With Node.js 22 or newer, run `npm test` for the logic and language tests and `npm run build` to copy the static site to `dist/`.
+
+For an optional browser check, run `node tests/browser/run.mjs "<Chrome or Chromium executable>"` with the path to an installed executable. The check uses a temporary headless profile inside the project. It tests reference actions, focus, language changes, PNG failure recovery and each panel against the corresponding single postcard.
 
 Inspiration · [lttlin/lttlin](https://github.com/lttlin/lttlin). The implementation and sample data here are independent.
 

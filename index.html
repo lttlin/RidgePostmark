@@ -11,75 +11,111 @@
     <link rel="icon" href="./mark.svg" />
     <link rel="stylesheet" href="./style.css" />
     <script defer src="./core.js"></script>
+    <script defer src="./locales.js"></script>
     <script defer src="./app.js"></script>
   </head>
   <body>
     <header>
-      <img src="./mark.svg" width="32" height="32" alt="" /><b>RidgePostmark</b
-      ><small
-        ><span data-en>Postcard press</span
-        ><span data-zh>山野明信片</span></small
-      >
-      <button id="lang" type="button" aria-label="English / 中文">中文</button>
-      <a href="https://github.com/lttlin/RidgePostmark">GitHub ↗</a>
+      <img src="./mark.svg" width="32" height="32" alt="" />
+      <b>RidgePostmark</b>
+      <small data-i18n="press">Postcard press</small>
+      <select id="lang" aria-label="Language">
+        <option value="auto" data-i18n="auto">Auto</option>
+        <option value="en" lang="en">English</option>
+        <option value="zh-Hans" lang="zh-Hans">简体中文</option>
+        <option value="zh-Hant" lang="zh-Hant">繁體中文</option>
+        <option value="ja" lang="ja">日本語</option>
+        <option value="ko" lang="ko">한국어</option>
+        <option value="es" lang="es">Español</option>
+      </select>
+      <a href="https://github.com/lttlin/RidgePostmark">GitHub <span aria-hidden="true">↗</span></a>
     </header>
     <main>
       <section class="intro">
-        <h1>
-          <span data-en>Greetings from…</span><span data-zh>寄自山的那边</span>
-        </h1>
-        <p>
-          <span data-en
-            >The letters set the ridgeline. Change one and see where the sun
-            lands.</span
-          ><span data-zh
-            >每个字都影响山脊的形状。换一个字，看看太阳落在哪儿。</span
-          >
-        </p>
+        <h1 data-i18n="greeting">Greetings from…</h1>
+        <p data-i18n="intro">The letters set the ridgeline. Change one and see where the sun lands.</p>
       </section>
       <div class="desk">
-        <section class="stage">
-          <canvas width="1800" height="1125" id="art"></canvas>
+        <section class="stage" id="postcard" role="img">
+          <canvas width="1800" height="1125" id="art" lang="und" aria-hidden="true"></canvas>
+          <p id="unavailable" data-i18n="unavailable" hidden></p>
         </section>
         <section class="tools">
-          <label
-            ><span data-en>Place or phrase</span><span data-zh>地名或短句</span
-            ><input id="name" value="North Cascades" maxlength="36" /></label
-          ><label
-            ><span data-en>Light</span><span data-zh>光线</span
-            ><select id="sky">
-              <option value="0">Apricot · 暮色</option>
-              <option value="1">Glacier · 雪青</option>
-              <option value="2">Arctic · 极光</option>
-            </select></label
-          >
-          <label class="dial"
-            ><span data-en>Ridges</span><span data-zh>山峦层数</span
-            ><output id="fogValue">6</output
-            ><input
-              type="range"
-              id="fog"
-              min="3"
-              max="10"
-              step="1"
-              value="6" /></label
-          ><button id="pin">
-            <span data-en>Pin this view</span><span data-zh>留一张对照</span>
-          </button>
-          <div class="compare" hidden>
-            <img id="memory" alt="" /><span id="label"></span>
+          <div class="fields">
+            <label class="name">
+              <span data-i18n="name">Place or phrase</span>
+              <input id="name" value="North Cascades" autocomplete="off" spellcheck="false" />
+            </label>
+            <label>
+              <span data-i18n="light">Light</span>
+              <select id="sky">
+                <option value="0">Apricot</option>
+                <option value="1">Glacier</option>
+                <option value="2">Arctic</option>
+              </select>
+            </label>
+            <div class="dial">
+              <output id="fogValue" for="fog">6</output>
+              <label for="fog" data-i18n="ridges">Ridges</label>
+              <input type="range" id="fog" min="3" max="10" step="1" value="6" />
+            </div>
           </div>
-          <button class="main" id="save">
-            <span data-en>Save postcard</span><span data-zh>保存明信片</span> ↓
-          </button>
+
+          <div id="reference">
+            <div class="ref-head">
+              <h2 id="refTitle" data-i18n="reference" hidden>Reference</h2>
+              <button id="pin" type="button">
+                <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18">
+                  <path d="M7 2h6M8 2v5l-4 4v2h12v-2l-4-4V2M10 13v5" />
+                </svg>
+                <span id="pinText">Pin this view</span>
+              </button>
+              <button id="clear" type="button" data-i18n="clear" hidden>Clear</button>
+            </div>
+            <div class="compare" id="compare" hidden>
+              <div class="snapshot">
+                <img id="memory" width="320" height="200" alt="" />
+                <div>
+                  <span id="label"></span>
+                  <small id="details"></small>
+                </div>
+              </div>
+              <div class="ref-actions">
+                <button id="restore" type="button" data-i18n="restore" disabled>Restore</button>
+                <button id="swap" type="button" data-i18n="swap" disabled>Swap</button>
+              </div>
+            </div>
+            <small id="hint" role="status"></small>
+          </div>
+
+          <div class="exports">
+            <button class="main" id="save" type="button">
+              <svg aria-hidden="true" viewBox="0 0 32 22" width="32" height="22">
+                <rect x="1" y="1" width="30" height="20" rx="1" />
+              </svg>
+              <span>
+                <span data-i18n="single">Save single PNG</span>
+                <small id="singleSize"></small>
+              </span>
+              <span class="arrow" aria-hidden="true">↓</span>
+            </button>
+            <button id="triptych" type="button">
+              <svg aria-hidden="true" viewBox="0 0 32 22" width="32" height="22">
+                <path d="M1 1h8v20H1zM12 1h8v20h-8zM23 1h8v20h-8z" />
+              </svg>
+              <span>
+                <span data-i18n="triptych">Save triptych PNG</span>
+                <small><span data-i18n="threeLights">All three lights</span> · <span id="triptychSize"></span></small>
+              </span>
+              <span class="arrow" aria-hidden="true">↓</span>
+            </button>
+            <small id="exportStatus" role="status"></small>
+          </div>
         </section>
       </div>
       <footer>
-        <span id="status" role="status"></span
-        ><span
-          ><span data-en>A print to keep or send · PNG</span
-          ><span data-zh>留一张，或寄给朋友 · PNG</span></span
-        >
+        <span id="status"></span>
+        <span data-i18n="private">Your postcards stay on this device.</span>
       </footer>
     </main>
   </body>
