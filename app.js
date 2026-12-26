@@ -98,6 +98,10 @@ let current = readView()
 let reference = null
 let hint = ''
 let exportStatus = ''
+let projectStatus = 'projectHelp'
+let pendingProject = null
+let previousProject = null
+let projectRequest = 0
 
 function readView(previous) {
   return makeView(
@@ -139,6 +143,9 @@ function updateLanguage() {
     art.width * palettes.length + ' × ' + art.height + ' ' + t.pixels
   updateLabels()
   showExportStatus(exportStatus)
+  $('projectFile').setAttribute('aria-label', t.openProject)
+  showProjectStatus(projectStatus)
+  if (pendingProject) describeProject()
 }
 
 $('lang').addEventListener('change', () => {
@@ -196,8 +203,9 @@ function edit() {
   if (!context) return
   const next = readView(current)
   if (sameView(current, next)) return
+  forgetPreviousProject()
   current = next
-  hint = reference ? (matchesReference() ? 'pinned' : 'compare') : ''
+  hint = comparisonHint()
   showCurrent()
 }
 
@@ -208,14 +216,29 @@ for (const id of ['name', 'sky', 'fog']) {
 
 // Finish the thumbnail before replacing the existing reference. A failed
 // snapshot must leave both versions intact, especially during a swap.
+function snapshot(view, canvas) {
+  const thumb = surface(320, 200)
+  thumb.drawImage(canvas, 0, 0, thumb.canvas.width, thumb.canvas.height)
+  const image = thumb.canvas.toDataURL('image/png')
+  if (image === 'data:,') throw new Error('Thumbnail unavailable')
+  return { view, image }
+}
+
+function setReference(next) {
+  reference = next
+  if (reference) {
+    $('memory').src = reference.image
+  } else {
+    $('memory').removeAttribute('src')
+    $('memory').alt = ''
+    $('label').title = $('label').textContent = ''
+    $('details').textContent = ''
+  }
+}
+
 function pinCurrent() {
   try {
-    const thumb = surface(320, 200)
-    thumb.drawImage(art, 0, 0, thumb.canvas.width, thumb.canvas.height)
-    const image = thumb.canvas.toDataURL('image/png')
-    if (image === 'data:,') throw new Error('Thumbnail unavailable')
-    reference = { view: current, image }
-    $('memory').src = reference.image
+    setReference(snapshot(current, art))
     return true
   } catch {
     hint = 'pinFailed'
@@ -226,29 +249,36 @@ function pinCurrent() {
 
 $('pin').onclick = () => {
   if (matchesReference() || !pinCurrent()) return
+  forgetPreviousProject()
   hint = 'pinned'
   updateLabels()
+}
+
+function selectView(view) {
+  current = view
+  $('name').value = current.title
+  $('sky').value = current.light
+  $('fog').value = current.ridges
+}
+
+function comparisonHint() {
+  return reference ? (matchesReference() ? 'pinned' : 'compare') : ''
 }
 
 function recall(swap) {
   if (!reference || matchesReference()) return
   const recalled = reference.view
   if (swap && !pinCurrent()) return
-  current = recalled
-  $('name').value = current.title
-  $('sky').value = current.light
-  $('fog').value = current.ridges
+  forgetPreviousProject()
+  selectView(recalled)
   hint = swap ? 'swapped' : 'restored'
   showCurrent()
 }
 $('restore').onclick = () => recall(false)
 $('swap').onclick = () => recall(true)
 $('clear').onclick = () => {
-  reference = null
-  $('memory').removeAttribute('src')
-  $('memory').alt = ''
-  $('label').title = $('label').textContent = ''
-  $('details').textContent = ''
+  forgetPreviousProject()
+  setReference(null)
   hint = 'cleared'
   updateLabels()
   $('pin').focus()
@@ -289,8 +319,133 @@ async function save(triptych) {
 $('save').onclick = () => save(false)
 $('triptych').onclick = () => save(true)
 
+function showProjectStatus(key) {
+  projectStatus = key
+  if ($('projectStatus').textContent !== t[key]) $('projectStatus').textContent = t[key]
+  $('projectStatus').classList.toggle('error', [
+    'projectInvalid', 'projectLarge', 'projectVersion', 'projectReadFailed', 'projectSaveFailed',
+  ].includes(key))
+  $('undoProject').hidden = !previousProject
+}
+
+function forgetPreviousProject() {
+  if (!previousProject && projectStatus === 'projectHelp') return
+  previousProject = null
+  showProjectStatus(projectStatus === 'projectReading' ? projectStatus : 'projectHelp')
+}
+
+$('saveProject').onclick = () => {
+  try {
+    const json = encodeProject(current, reference?.view)
+    download(new Blob([json], { type: 'application/json' }), 'ridge-postmark.json')
+    showProjectStatus('projectSaved')
+  } catch (error) {
+    showProjectStatus(error instanceof ProjectError ? error.message : 'projectSaveFailed')
+  }
+}
+
+function describeProject() {
+  const { current, reference } = pendingProject
+  function describe(id, view) {
+    $(id + 'Title').textContent = displayName(view)
+    $(id + 'Title').title = displayName(view)
+    $(id + 'Details').textContent = description(view)
+  }
+  describe('previewCurrent', current)
+  if (reference) describe('previewReference', reference.view)
+  $('previewReferenceCard').hidden = !reference
+  document.querySelector('.project-cards').classList.toggle('single', !reference)
+  $('projectWarning').textContent = reference ? t.projectReplace : t.projectNoReference
+}
+
+function discardPreview() {
+  pendingProject = null
+  for (const id of ['previewCurrent', 'previewReference']) {
+    $(id).width = 0
+    $(id + 'Title').title = $(id + 'Title').textContent = ''
+    $(id + 'Details').textContent = ''
+  }
+}
+
+$('openProject').onclick = () => {
+  // A second file selection supersedes a slow first read, even if cancelled.
+  projectRequest++
+  if (projectStatus === 'projectReading') showProjectStatus('projectHelp')
+  $('projectFile').click()
+}
+
+$('projectFile').onchange = async () => {
+  const file = $('projectFile').files[0]
+  $('projectFile').value = ''
+  if (!file || pendingProject) return
+  const request = ++projectRequest
+  showProjectStatus('projectReading')
+  try {
+    const project = await readProject(file)
+    if (request !== projectRequest) return
+
+    // Render into separate canvases. Neither the editor nor the pin is touched
+    // until both previews and the new reference thumbnail are ready.
+    const preview = (id, view) => {
+      const canvas = $(id)
+      canvas.width = art.width
+      draw(canvas.getContext('2d'), view)
+      return canvas
+    }
+    preview('previewCurrent', project.current)
+    const pinned = project.reference
+    pendingProject = {
+      current: project.current,
+      reference: pinned && snapshot(pinned, preview('previewReference', pinned)),
+    }
+    describeProject()
+    $('projectPreview').showModal()
+    $('cancelProject').focus()
+    showProjectStatus('projectHelp')
+  } catch (error) {
+    if (request !== projectRequest) return
+    discardPreview()
+    showProjectStatus(error instanceof ProjectError ? error.message : 'projectReadFailed')
+    $('openProject').focus()
+  }
+}
+
+function applyProject(project) {
+  selectView(project.current)
+  setReference(project.reference)
+  hint = comparisonHint()
+  showCurrent()
+}
+
+function closePreview(confirm) {
+  if (!pendingProject) return
+  if (confirm) {
+    previousProject = { current, reference }
+    applyProject(pendingProject)
+  }
+  discardPreview()
+  $('projectPreview').close()
+  showProjectStatus(confirm ? 'projectOpened' : 'projectCanceled')
+  $('openProject').focus()
+}
+
+$('confirmProject').onclick = () => closePreview(true)
+$('cancelProject').onclick = () => closePreview(false)
+$('projectPreview').oncancel = (event) => {
+  event.preventDefault()
+  closePreview(false)
+}
+$('undoProject').onclick = () => {
+  if (!previousProject) return
+  applyProject(previousProject)
+  previousProject = null
+  showProjectStatus('projectUndone')
+  $('openProject').focus()
+}
+
 if (context) draw(context, current)
 else {
+  $('openProject').disabled = $('saveProject').disabled = true
   art.hidden = true
   $('unavailable').hidden = false
   for (const el of document.querySelectorAll('.tools input, .tools select, .tools button'))
