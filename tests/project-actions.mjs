@@ -20,16 +20,22 @@ function editor() {
         return { addColorStop: (offset, color) => { if (offset === 0) this.sky = color } }
       },
       beginPath: noop, closePath: noop, fill: noop, fillRect: noop,
-      moveTo: noop, lineTo: noop, save: noop, restore: noop,
+      moveTo() { this.ridges++ }, lineTo: noop, save: noop, restore: noop,
       measureText: (text) => ({ width: text.length * 12 }),
-      arc(x, y) { this.sun = [x, y] },
-      panels: [],
-      drawImage(source, x) {
-        const { sun, sky, text } = source.getContext()
-        this.sun = sun
-        this.panels.push({ x, sun, sky, text })
+      arc(x, y) {
+        this.sun = [x, y]
+        this.ridges = 0
       },
-      fillText(text) { this.text = text },
+      panels: [],
+      drawImage(source, x, y) {
+        const { sun, sky, ridges, caption, text } = source.getContext()
+        this.sun = sun
+        this.panels.push({ x, y, width: source.width, height: source.height, sun, sky, ridges, caption, text })
+      },
+      fillText(text, x) {
+        if (x === 82) this.caption = text
+        this.text = text
+      },
     }
     context.canvas = {
       width: 1800, height: 1125,
@@ -75,6 +81,7 @@ function editor() {
       assert.equal(projectFile.value, '')
     },
     async png(id) {
+      download = blob = undefined
       await elements[id].onclick()
       return { ...blob, download }
     },
@@ -213,4 +220,47 @@ test('an unavailable preview canvas leaves the previous project intact', async (
   assert.equal(ui.open(), false)
   assert.equal(ui.projectStatus.textContent, messages.en.projectReadFailed)
   assert.deepEqual(await ui.saved(), before)
+})
+
+test('pair matches the full-size singles, follows swap and preserves project undo', async () => {
+  const ui = editor()
+  const single = async (x) => {
+    const { width, height, context } = await ui.png('save')
+    const { sun, sky, ridges, caption, text } = context
+    return { x, y: 0, width, height, sun, sky, ridges, caption, text }
+  }
+  const left = await single(0) // The default postcard is the sample's reference.
+  await ui.choose(sample)
+  ui.confirmProject.onclick()
+  const right = await single(1800)
+  const pair = await ui.png('pair')
+  assert.equal(pair.download, 'ridge-postmark-pair.png')
+  assert.deepEqual([pair.width, pair.height], [3600, 1125])
+  assert.deepEqual(pair.context.panels, [left, right])
+  assert.deepEqual(await ui.saved(), JSON.parse(sample))
+  assert.equal(ui.undoProject.hidden, false)
+  ui.lang('zh-Hans')
+  assert.equal(ui.exportStatus.textContent, messages['zh-Hans'].pairReady)
+  assert.equal(ui.pairSize.textContent, '3600 × 1125 像素')
+  ui.swap.onclick()
+  const swapped = await ui.png('pair')
+  assert.deepEqual(swapped.context.panels, [{ ...right, x: 0 }, { ...left, x: 1800 }])
+})
+
+test('pair requires a pin and discards an encode if the pin is cleared', async () => {
+  const ui = editor()
+  assert.equal((await ui.png('pair')).download, undefined)
+  ui.pin.onclick()
+  assert.equal(ui.pair.hidden, false)
+  assert.equal(ui.pair.disabled, false)
+  const same = await ui.png('pair')
+  assert.equal(same.context.panels[0].text, same.context.panels[1].text)
+  ui.edit('Other postcard')
+  const pending = ui.png('pair')
+  ui.clear.onclick()
+  assert.equal((await pending).download, undefined)
+  assert.equal(ui.pair.hidden, true)
+  assert.equal(ui.pair.disabled, true)
+  assert.equal((await ui.png('pair')).download, undefined)
+  assert.equal((await ui.png('save')).download, 'ridge-postmark.png')
 })

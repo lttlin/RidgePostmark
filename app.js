@@ -9,8 +9,8 @@ const palettes = [
   ['#102450', '#52c4ad', '#daffee', '#317582', '#071730'],
 ]
 
-function draw(ctx, view, light = view.light) {
-  const [sky, haze, sun, stone, ink] = palettes[light]
+function draw(ctx, view) {
+  const [sky, haze, sun, stone, ink] = palettes[view.light]
   const { scene, caption, seed } = view
   const grad = ctx.createLinearGradient(0, 0, 0, 770)
   grad.addColorStop(0, sky)
@@ -63,18 +63,18 @@ function surface(width, height) {
   return ctx
 }
 
-function makeTriptych(view) {
-  const strip = surface(art.width * palettes.length, art.height)
+function makeStrip(views) {
+  const strip = surface(art.width * views.length, art.height)
   const panel = surface(art.width, art.height)
   // Some browsers rasterize type differently on detached canvases. Give
-  // the other two panels the preview's font environment without showing them.
+  // each full-size panel the preview's font environment without showing it.
   panel.canvas.hidden = true
   document.body.append(panel.canvas)
   try {
-    for (let i = 0; i < palettes.length; i++) {
-      if (i !== view.light) draw(panel, view, i)
-      strip.drawImage(i === view.light ? art : panel.canvas, i * art.width, 0)
-    }
+    views.forEach((view, i) => {
+      if (view !== current) draw(panel, view)
+      strip.drawImage(view === current ? art : panel.canvas, i * art.width, 0)
+    })
     return strip.canvas
   } finally {
     panel.canvas.remove()
@@ -139,6 +139,7 @@ function updateLanguage() {
   t.lights.forEach((light, i) => { $('sky').options[i].textContent = light })
   $('name').placeholder = t.untitled
   $('singleSize').textContent = art.width + ' × ' + art.height + ' ' + t.pixels
+  $('pairSize').textContent = art.width * 2 + ' × ' + art.height + ' ' + t.pixels
   $('triptychSize').textContent =
     art.width * palettes.length + ' × ' + art.height + ' ' + t.pixels
   updateLabels()
@@ -226,6 +227,8 @@ function snapshot(view, canvas) {
 
 function setReference(next) {
   reference = next
+  $('pair').hidden = $('pair').disabled = !reference
+  if (exportStatus === 'pairReady') showExportStatus('')
   if (reference) {
     $('memory').src = reference.image
   } else {
@@ -287,8 +290,10 @@ $('clear').onclick = () => {
 function showExportStatus(key) {
   exportStatus = key
   $('exportStatus').textContent = key ? t[key] : ''
-  for (const id of ['save', 'triptych'])
-    $(id).setAttribute('aria-disabled', String(!context || key === 'preparing'))
+  for (const id of ['save', 'pair', 'triptych']) {
+    if ($(id).disabled && key !== 'preparing') $(id).removeAttribute('aria-disabled')
+    else $(id).setAttribute('aria-disabled', String(key === 'preparing'))
+  }
 }
 
 function download(blob, name) {
@@ -302,22 +307,32 @@ function download(blob, name) {
   }
 }
 
-async function save(triptych) {
-  if (!context || exportStatus === 'preparing') return
+async function save(kind) {
+  const pinned = reference
+  if (!context || exportStatus === 'preparing' || (kind === 'pair' && !pinned)) return
   showExportStatus('preparing')
   try {
-    const canvas = triptych ? makeTriptych(current) : art
+    let canvas = art
+    if (kind === 'pair') canvas = makeStrip([pinned.view, current])
+    if (kind === 'triptych') {
+      const views = palettes.map((_, light) =>
+        light === current.light ? current : { ...current, light })
+      canvas = makeStrip(views)
+    }
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
+    // The user can clear, swap or replace the pin while the PNG is encoding.
+    if (kind === 'pair' && pinned !== reference) return showExportStatus('')
     if (!blob) throw new Error('PNG unavailable')
-    download(blob, triptych ? 'ridge-postmark-triptych.png' : 'ridge-postmark.png')
-    showExportStatus(triptych ? 'triptychReady' : 'singleReady')
+    download(blob, kind === 'single' ? 'ridge-postmark.png' : 'ridge-postmark-' + kind + '.png')
+    showExportStatus(kind + 'Ready')
   } catch {
     showExportStatus('failed')
   }
 }
 
-$('save').onclick = () => save(false)
-$('triptych').onclick = () => save(true)
+$('save').onclick = () => save('single')
+$('pair').onclick = () => save('pair')
+$('triptych').onclick = () => save('triptych')
 
 function showProjectStatus(key) {
   projectStatus = key

@@ -270,7 +270,12 @@ small, footer {
   color: inherit;
   font-size: 12px;
 }
-#triptychSize {
+#pair small {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 10px;
+}
+#pairSize, #triptychSize {
   white-space: nowrap;
 }
 .arrow {

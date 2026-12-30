@@ -32,14 +32,17 @@ Use touch or press Tab to move between controls. Arrow keys adjust the ridge cou
 
 Files use UTF-8 JSON with `format` set to `RidgePostmark` and `version` set to `1`. Each card in `current` or `reference` contains only the original single-line `title` (including spaces), `light` (0–2 in menu order) and `ridges` (3–10). A missing pin is saved as `null`. No images, file paths or language preferences are embedded. Invalid, unsupported or oversized files leave the editor unchanged. The limit is 64 KiB (65,536 bytes).
 
-## Save one postcard or a triptych
+## Save a single postcard, a pair or a triptych
 
 | Button | PNG | Contents |
 | --- | --- | --- |
 | Save single PNG | 1800 × 1125 px | The current postcard |
+| Save pair as PNG | 3600 × 1125 px | Pinned reference on the left, current postcard on the right |
 | Save triptych PNG | 5400 × 1125 px | Apricot, Glacier and Arctic, from left to right |
 
-The three panels share the current title, sun, stars and ridgelines. Both exports leave the editor and reference intact. Only the artwork, caption and postmark appear in the file.
+Pin a view to reveal **Save pair as PNG**. The two full-size postcards meet edge to edge. **Swap** reverses the order and **Clear** hides the option.
+
+The triptych shares the current title, sun, stars and ridgelines across all three lights. Saving a PNG leaves the editor, reference and project undo intact. Only the artwork, caption and postmark appear in the file.
 
 ## How the landscape works
 
